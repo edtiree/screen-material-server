@@ -1,0 +1,11 @@
+fastapi>=0.115.0
+uvicorn>=0.32.0
+openai-whisper>=20231117
+google-genai>=1.0.0
+Pillow>=11.0.0
+moviepy>=2.1.0
+rake-nltk>=1.0.6
+nltk>=3.8.0
+numpy>=2.0.0
+emoji>=2.0.0
+python-multipart
