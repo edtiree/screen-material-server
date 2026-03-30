@@ -4,3 +4,4 @@ temp/
 output/
 .env
 *.pyc
+.vercel

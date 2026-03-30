@@ -65,19 +65,38 @@ def transcribe_audio(
     model_size: str = "base",
     language: str = None,
 ) -> tuple[list, str]:
-    """Transcribe audio with Whisper, returning raw segments and detected language."""
-    import whisper
+    """Transcribe audio with OpenAI Whisper API, returning raw segments and detected language."""
+    import openai
 
-    model = whisper.load_model(model_size)
-    result = model.transcribe(
-        audio_path,
-        language=language,
-        word_timestamps=True,
-        verbose=False,
-    )
+    client = openai.OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
 
-    detected_lang = result.get("language", "unknown")
-    raw_segments = result["segments"]
+    # 파일 크기 확인 (25MB 제한)
+    file_size = os.path.getsize(audio_path)
+    max_size = 25 * 1024 * 1024
+
+    if file_size > max_size:
+        # 큰 파일은 MP3로 변환하여 크기 줄이기
+        mp3_path = audio_path.replace(".wav", ".mp3")
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", audio_path, "-ac", "1", "-ar", "16000", "-b:a", "64k", mp3_path],
+            check=True, capture_output=True,
+        )
+        audio_path = mp3_path
+
+    with open(audio_path, "rb") as f:
+        result = client.audio.transcriptions.create(
+            model="whisper-1",
+            file=f,
+            language=language or "ko",
+            response_format="verbose_json",
+            timestamp_granularities=["segment"],
+        )
+
+    detected_lang = getattr(result, "language", language or "ko")
+    raw_segments = [
+        {"start": s.start, "end": s.end, "text": s.text}
+        for s in (result.segments or [])
+    ]
 
     return raw_segments, detected_lang
 
@@ -99,17 +118,7 @@ def transcribe_video(
 
     audio_path = extract_audio(video_path, temp_dir)
 
-    import whisper
-    model = whisper.load_model(model_size)
-    result = model.transcribe(
-        audio_path,
-        language=language,
-        word_timestamps=True,
-        verbose=False,
-    )
-
-    detected_lang = result.get("language", "unknown")
-    raw_segments = result["segments"]
+    raw_segments, detected_lang = transcribe_audio(audio_path, model_size, language)
     segments = _merge_into_sentences(raw_segments, detected_lang)
 
     # Clean up temp audio
